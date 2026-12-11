@@ -16,15 +16,17 @@ docs: [api](docs/API.md) / [cookbook](docs/COOKBOOK.md) / [porting asi mods](doc
 
 ## install
 
+works with macVC 1.0.5244 and newer builds that use its native macOS input (AppKit + GameController, no GLFW). macVC names the game it builds `Grand Theft Auto Vice City.app` (older builds: `macVC.app`); that app is what the loader goes into.
+
 **drag and drop (easiest):**
-1. right click `macVC.app` > Show Package Contents > `Contents`
+1. right click `Grand Theft Auto Vice City.app` > Show Package Contents > `Contents`
 2. drag the 3 files from the zip's `Drag and Drop/Frameworks` into `Contents/Frameworks` and hit Replace for `libmpg123.dylib`. drag the files, not the folder
 3. drag `Drag and Drop/GameData/plugins` and `scripts` into `Contents/Resources/GameData`
-4. run `xattr -rd com.apple.quarantine /path/to/macVC.app` once so macos doesn't block it
+4. run `xattr -rd com.apple.quarantine "/path/to/Grand Theft Auto Vice City.app"` once so macos doesn't block it
 
-**installer:** double click `macVC Loader Installer.app` (or `Install.command`). it looks for macVC.app on your desktop or in applications, or asks where it is. no dev tools needed.
+**installer:** double click `macVC Loader Installer.app` (or `Install.command`). it looks for the game where macVC's own installer does (`Grand Theft Auto Vice City.app`, `macVC.app` or `reVC.app` in Applications, ~/Applications or Downloads, then the Desktop), or asks where it is. no dev tools needed.
 
-**from source:** `./install.sh [path/to/macVC.app]`. needs `xcode-select --install`.
+**from source:** `./install.sh ["path/to/Grand Theft Auto Vice City.app"]` (no path: searched like the installer). needs `xcode-select --install`.
 
 heads up: a macVC update replaces the Frameworks folder, so copy those 3 files back in (or rerun the installer) after you update.
 
@@ -157,7 +159,7 @@ macVC has no vibration at all. the loader takes the game's own shakes and plays 
 
 macVC actually ships reVC's debug menu, it's just hidden. ctrl+m (or `debugmenu`) opens it: cheats, time and weather, spawning, camera and render stuff. plugins can add their own entries with the game's `DebugMenuAddCmd`, `DebugMenuAddInt32`, `DebugMenuAddFloat32` etc (grab them with `mvc_sym`, add from `MVC_EV_GAME_INIT`).
 
-`open -a macVC.app --env MVC_EXEC="cmd;cmd"` runs console commands 2 seconds after launch.
+`open -a "Grand Theft Auto Vice City.app" --env MVC_EXEC="cmd;cmd"` runs console commands 2 seconds after launch.
 
 ## making plugins
 

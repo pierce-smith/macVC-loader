@@ -1,19 +1,21 @@
 #!/bin/zsh
-# installs the loader and bundled plugins into macVC.app
-#   ./install.sh [path/to/macVC.app]     (default ~/Desktop/macVC.app)
+# installs the loader and bundled plugins into the game app macVC made
+#   ./install.sh [path/to/Grand Theft Auto Vice City.app]
+# without a path it looks where macVC's installer does (see find-game.sh).
 # rerun it after a macVC update, updates replace the Frameworks folder.
 # release zips have everything prebuilt in ./build so you don't need dev tools.
 set -e
 cd "${0:A:h}"
-APP=${1:-$HOME/Desktop/macVC.app}
+source ./find-game.sh
+APP=${1:-$(find_game)}
 APP=${APP%/}
 BIN=$APP/Contents/MacOS/macVC
 GD=$APP/Contents/Resources/GameData
 LOADER_PATH=@executable_path/../Frameworks/macVCLoader.dylib
 
-if [[ ! -x $BIN ]]; then
-  echo "macVC not found at: $APP"
-  echo "Usage: ./install.sh /path/to/macVC.app"
+if [[ -z $APP || ! -x $BIN ]]; then
+  echo "No macVC game app found${APP:+ at: $APP}"
+  echo "Usage: ./install.sh \"/path/to/Grand Theft Auto Vice City.app\""
   exit 1
 fi
 if pgrep -x macVC >/dev/null; then
@@ -78,7 +80,7 @@ if [[ -f $FW/libmpg123.dylib ]] && ! otool -L "$FW/libmpg123.dylib" | grep -q li
 elif [[ ! -f $FW/libmpg123.real.dylib && -f build/frameworks/libmpg123.real.dylib ]]; then
   cp build/frameworks/libmpg123.real.dylib "$FW/"
 fi
-[[ -f $FW/libmpg123.real.dylib ]] || { echo "libmpg123 not found in macVC.app - is this macVC?"; exit 1; }
+[[ -f $FW/libmpg123.real.dylib ]] || { echo "libmpg123 not found in $APP - is this a macVC app?"; exit 1; }
 rm -f "$FW/libmpg123.dylib"
 cp build/frameworks/libmpg123.dylib "$FW/"
 codesign -f -s - "$FW/libmpg123.dylib" "$FW/libmpg123.real.dylib" "$FW/macVCLoader.dylib" "$GD"/plugins/*.dylib(N) "$GD"/scripts/*.dylib(N) 2>/dev/null

@@ -36,7 +36,8 @@ __attribute__((weak)) void mvc_text(float x, float y, const char *s, float a, fl
 __attribute__((weak)) int js_start(const char *p, const char *m) { (void)p; (void)m; return -1; }
 __attribute__((weak)) void js_stop_all(void) {}
 __attribute__((weak)) void js_tick(void) {}
-__attribute__((weak)) int haptics_play(const char *n, float s, int ms) { (void)n; (void)s; (void)ms; return 0; }
+__attribute__((weak)) int haptics_play(int slot, float s, int ms) { (void)slot; (void)s; (void)ms; return 0; }
+__attribute__((weak)) int game_joystick_slot(void) { return -1; }
 __attribute__((weak)) void cleo_add_mod_script(const char *p, const char *m) { (void)p; (void)m; }
 __attribute__((weak)) uint8_t *cleo_js_addr(Cleo *c, uint32_t a, uint32_t s, int w) { (void)c; (void)a; (void)s; (void)w; return NULL; }
 __attribute__((weak)) int cleo_js_exec(Cleo *c, const uint8_t *code, size_t len, int32_t *out, int n) { (void)c; (void)code; (void)len; (void)out; (void)n; return 0; }

@@ -29,7 +29,8 @@ done
 # the proxy re-exports the real one (shipped next to it as libmpg123.real.dylib)
 # and weak-loads macVCLoader.dylib, so the game binary is never patched.
 # the real library is macVC's own (LGPL mpg123), taken from an installed macVC.
-MACVC=${MACVC_APP:-$HOME/Desktop/macVC.app}
+source ./find-game.sh
+MACVC=${MACVC_APP:-$(find_game)}
 REAL=$MACVC/Contents/Frameworks/libmpg123.real.dylib
 [[ -f $REAL ]] || REAL=$MACVC/Contents/Frameworks/libmpg123.dylib
 mkdir -p build/frameworks

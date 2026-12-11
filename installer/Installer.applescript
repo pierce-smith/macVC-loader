@@ -1,8 +1,8 @@
--- macVC Plugin Loader installer: double-click, or drop macVC.app onto it.
+-- macVC Plugin Loader installer: double-click, or drop the game app (Grand Theft Auto Vice City.app) onto it.
 on run
 	set appPath to my findMacVC()
 	if appPath is "" then
-		set appPath to POSIX path of (choose file of type {"app"} with prompt "Select macVC.app" default location (path to desktop folder))
+		set appPath to POSIX path of (choose file of type {"app"} with prompt "Select Grand Theft Auto Vice City.app (made by macVC)" default location (path to desktop folder))
 	end if
 	my manage(appPath)
 end run
@@ -14,13 +14,14 @@ on open droppedItems
 end open
 
 on findMacVC()
-	repeat with p in {(POSIX path of (path to desktop folder)) & "macVC.app", "/Applications/macVC.app", (POSIX path of (path to home folder)) & "Applications/macVC.app"}
-		try
-			do shell script "test -d " & quoted form of p
-			return p as text
-		end try
-	end repeat
-	return ""
+	-- the same places as find-game.sh (macVC's own installer order, then the Desktop)
+	set here to POSIX path of (path to me)
+	set root to do shell script "dirname " & quoted form of here
+	try
+		return do shell script "cd " & quoted form of root & " && /bin/zsh -c 'source ./find-game.sh && find_game'"
+	on error
+		return ""
+	end try
 end findMacVC
 
 on manage(appPath)

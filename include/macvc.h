@@ -121,7 +121,8 @@ typedef void (*mvc_event_fn)(int event, void *arg);
 MVC_API void mvc_on_event(mvc_event_fn fn);
 MVC_API const char *mvc_event_name(int event);
 
-// input (GLFW key / gamepad button codes)
+// input (GLFW key / gamepad button codes: only the numbering; macVC's input is AppKit +
+// GameController, the loader translates mac key codes to these)
 // all return 0 while the loader console is open.
 MVC_API int mvc_key_down(int glfw_key);
 MVC_API int mvc_key_pressed(int glfw_key);   // went down this frame

@@ -1,11 +1,13 @@
 #!/bin/zsh
-# takes the loader back out of macVC.app and puts macVC's own libmpg123 back.
+# takes the loader back out of the game app and puts macVC's own libmpg123 back.
 # (also restores an old patched binary from backup/ if there is one)
-#   ./uninstall.sh [path/to/macVC.app]
+#   ./uninstall.sh [path/to/Grand Theft Auto Vice City.app]
 set -e
 cd "${0:A:h}"
-APP=${1:-$HOME/Desktop/macVC.app}
+source ./find-game.sh
+APP=${1:-$(find_game)}
 APP=${APP%/}
+[[ -n $APP && -d $APP ]] || { echo "No macVC game app found${APP:+ at: $APP}"; exit 1; }
 BIN=$APP/Contents/MacOS/macVC
 pgrep -x macVC >/dev/null && { echo "macVC is running - quit the game first."; exit 1; }
 VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null || echo unknown)

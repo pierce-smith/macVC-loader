@@ -1,5 +1,18 @@
 # changelog
 
+## unreleased
+
+- macVC 1.0.5244 support: macVC dropped GLFW for native AppKit + GameController input. keyboard,
+  console typing, clipboard, mouse buttons and gamepads now come from macVC's own input layer
+  (a hook on `psInputEvent`, `psGetGamepadState`, its controller slots). key numbers stay GLFW's, so
+  plugins, keybinds and CLEO are unchanged
+- the game's controller slot is found again (controller fallback and rumble to the game's controller)
+- rumble goes to the game's own GCController instead of guessing it by name
+- the DualSense gamecontrollerdb fix is gone: macVC no longer reads gamecontrollerdb.txt through GLFW
+- CLEO: `CSprite2d::SetVertices` (Im2DVertex) found under macVC's Metal name
+- scripts find the game like macVC's installer (`Grand Theft Auto Vice City.app`, `macVC.app`, `reVC.app`
+  in Applications, ~/Applications, Downloads, then the Desktop): `find-game.sh`
+
 ## 1.0
 
 first release.

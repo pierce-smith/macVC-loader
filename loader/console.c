@@ -1,7 +1,6 @@
 // the ~ console: log view, input line with history, built in and plugin commands.
-// key events go through glfw callbacks chained in front of the game's, so the console
-// (and plugins that eat keys) can keep them away from the game.
-#include <dlfcn.h>
+// key events come from the psInputEvent hook (input.m) before the game sees them, so the
+// console (and plugins that eat keys) can keep them away from the game.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,10 +9,6 @@
 #include <ctype.h>
 #include "internal.h"
 
-typedef void (*keyfun)(void *, int, int, int, int);
-typedef void (*charfun)(void *, unsigned int);
-static keyfun o_key;
-static charfun o_char;
 static int g_open;
 static char g_line[160];
 static int g_len;
@@ -22,7 +17,6 @@ static int g_nhist, g_hpos = -1;
 static int g_scroll;
 static uint8_t g_consumed[350];
 static char g_filter[64];       // `find`: only matching log lines are shown
-static void *g_window;
 
 int console_is_open(void) { return g_open; }
 
@@ -147,10 +141,6 @@ static void cmd_find(int argc, const char **argv) {
     g_scroll = 0;
     if (g_filter[0]) out("showing lines containing \"%s\" (type find to show all)", g_filter);
 }
-static void set_clipboard(const char *s) {
-    void (*set)(void *, const char *) = dlsym(RTLD_DEFAULT, "glfwSetClipboardString");
-    if (set && g_window) set(g_window, s);
-}
 // copy [lines]: the newest lines (of the find filter, if one is set) to the clipboard
 static void cmd_copy(int argc, const char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 100;
@@ -160,7 +150,7 @@ static void cmd_copy(int argc, const char **argv) {
     if (!s) return;
     int lines = 0;
     for (char *c = s; *c; c++) lines += *c == '\n';
-    set_clipboard(s);
+    input_set_clipboard(s);
     free(s);
     out("copied %d line%s to the clipboard", lines, lines == 1 ? "" : "s");
 }
@@ -190,8 +180,7 @@ static void complete(void) {
 }
 
 static void paste(void) {
-    const char *(*get)(void *) = dlsym(RTLD_DEFAULT, "glfwGetClipboardString");
-    const char *s = get && g_window ? get(g_window) : NULL;
+    const char *s = input_get_clipboard();
     for (; s && *s && g_len < (int)sizeof g_line - 1; s++) {
         if (*s == '\n' || *s == '\r') break;
         if (*s >= 32 && *s < 127) g_line[g_len++] = *s;
@@ -237,15 +226,16 @@ void console_exec(const char *line) {
     out("unknown command \"%s\" - type help", argv[0]);
 }
 
-// key / char callbacks
+// keys and typed characters, from input.m. key: GLFW key code, action 0 release / 1 press /
+// 2 repeat, mods GLFW bits. returns 1 when the game must not see the key.
 static int is_console_key(int k) { return k > 0 && (k == g_cfg.console_key || k == g_cfg.console_key2); }
 
-static void on_key(void *win, int key, int sc, int action, int mods) {
+int console_key(int key, int action, int mods) {
     if (action != 0 && is_console_key(key)) { // press/repeat of the console key
         if (action == 1) { g_open = !g_open; g_scroll = 0; }
-        return;
+        return 1;
     }
-    if (!g_open && menu_overlay_key(key, action)) return; // the Mods menu has the keyboard
+    if (!g_open && menu_overlay_key(key, action)) return 1; // the Mods menu has the keyboard
     if (g_open && action != 0) {
         switch (key) {
         case 257: case 335: // enter
@@ -279,33 +269,16 @@ static void on_key(void *win, int key, int sc, int action, int mods) {
         case 268: g_scroll = LOG_LINES; break;                       // home
         case 269: g_scroll = 0; break;                               // end
         }
-        return; // nothing reaches the game while the console is open
+        return 1; // nothing reaches the game while the console is open
     }
-    if (action != 0 && key >= 0 && key < 350 && g_consumed[key]) return;
-    if (o_key) o_key(win, key, sc, action, mods); // releases always reach the game, so nothing sticks
+    return action != 0 && key >= 0 && key < 350 && g_consumed[key];
 }
 
-static void on_char(void *win, unsigned int cp) {
-    if (g_open) {
-        if (cp >= 32 && cp < 127 && cp != '`' && cp != '~' && g_len < (int)sizeof g_line - 1) {
-            g_line[g_len++] = (char)cp;
-            g_line[g_len] = 0;
-        }
-        return;
+void console_char(unsigned int cp) {
+    if (g_open && cp >= 32 && cp < 127 && cp != '`' && cp != '~' && g_len < (int)sizeof g_line - 1) {
+        g_line[g_len++] = (char)cp;
+        g_line[g_len] = 0;
     }
-    if (o_char) o_char(win, cp);
-}
-
-static int g_installed;
-void console_install(void *window) {
-    if (g_installed || !window) return;
-    keyfun (*setKey)(void *, keyfun) = dlsym(RTLD_DEFAULT, "glfwSetKeyCallback");
-    charfun (*setChar)(void *, charfun) = dlsym(RTLD_DEFAULT, "glfwSetCharCallback");
-    if (!setKey || !setChar) { mvc_log_error("[Loader] GLFW callbacks not found - console typing disabled"); g_installed = 1; return; }
-    g_window = window;
-    o_key = setKey(window, on_key);
-    o_char = setChar(window, on_char);
-    g_installed = 1;
 }
 
 // drawing
