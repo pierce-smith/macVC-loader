@@ -48,6 +48,23 @@ if [[ -f $SHAFILE ]] && ! build/mvc-patch check "$BIN" "$LOADER_PATH"; then
   echo "macVC binary verified against version.sha"
 fi
 
+# this loader needs macVC's native macOS input (macVC 1.0.5244 and newer). older builds
+# use GLFW instead and lack these functions: keyboard/mouse (AppKit) and gamepads (GameController)
+NEED_INPUT=(_Z12psInputEventiP7NSEvent _ZL17psGetGamepadStateiP14PsGamepadState)
+if ! MISSING=$(build/mvc-patch has "$BIN" $NEED_INPUT); then
+  echo
+  echo "This macVC build ($VER) is probably too old for macVC-loader $(sed -n 's/.*MVC_LOADER_VERSION "\(.*\)".*/\1/p' include/macvc.h 2>/dev/null)."
+  echo "The loader needs macVC's native macOS input (AppKit keyboard/mouse and GameController"
+  echo "gamepads, macVC 1.0.5244 and newer). This game is missing:"
+  print -l "  "${^${(f)MISSING}}
+  echo
+  echo "Either:"
+  echo "  - rebuild the game with the latest macVC (https://github.com/gtamac/macVC), then run this again, or"
+  echo "  - install macVC-loader 1.0, which works with older (GLFW) macVC builds."
+  echo "Nothing was installed."
+  exit 1
+fi
+
 # every game function the loader and plugins use must exist in this macVC build
 echo "Checking compatibility with this macVC build..."
 if ! build/mvc-patch compat "$BIN" build/macVCLoader.dylib build/plugins/*.dylib(N) build/scripts/*.dylib(N); then

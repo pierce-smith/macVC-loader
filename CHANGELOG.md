@@ -12,6 +12,7 @@
 - CLEO: `CSprite2d::SetVertices` (Im2DVertex) found under macVC's Metal name
 - scripts find the game like macVC's installer (`Grand Theft Auto Vice City.app`, `macVC.app`, `reVC.app`
   in Applications, ~/Applications, Downloads, then the Desktop): `find-game.sh`
+- install.sh stops with a clear message on macVC builds older than 1.0.5244 (no native macOS input)
 
 ## 1.0
 

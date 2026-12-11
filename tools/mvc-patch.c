@@ -6,6 +6,7 @@
 //   mvc-patch insert <binary> <dylib path>   adds a weak LC_LOAD_DYLIB if it's missing
 //   mvc-patch compat <binary> <dylib>...     checks every game symbol the dylibs use is in
 //                                            this macVC build, exit 1 if one's missing
+//   mvc-patch has    <binary> <symbol>...    prints the symbols the binary lacks, exit 1 if any
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 #include <stdio.h>
@@ -108,7 +109,8 @@ static int compat_one(const char *path) {
 int main(int argc, char **argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: mvc-patch check|insert <binary> <dylib install path>\n"
-                        "       mvc-patch compat <binary> <dylib>...\n");
+                        "       mvc-patch compat <binary> <dylib>...\n"
+                        "       mvc-patch has <binary> <symbol>...\n");
         return 2;
     }
     const char *cmd = argv[1], *bin = argv[2];
@@ -122,6 +124,13 @@ int main(int argc, char **argv) {
         load_symbols(d);
         int bad = 0;
         for (int i = 3; i < argc; i++) bad |= compat_one(argv[i]);
+        return bad;
+    }
+    if (!strcmp(cmd, "has")) {
+        load_symbols(d);
+        int bad = 0;
+        for (int i = 3; i < argc; i++)
+            if (!has_symbol(argv[i])) { printf("%s\n", argv[i]); bad = 1; }
         return bad;
     }
     if (argc != 4 || (strcmp(cmd, "check") && strcmp(cmd, "insert"))) { fprintf(stderr, "bad arguments\n"); return 2; }
