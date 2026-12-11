@@ -20,7 +20,7 @@ most .asi mods are a few byte patches and a hook or two. you need to know exactl
 
 macVC is reVC, a rebuild of the original source compiled for arm64, and it has symbols. nearly every function kept its name.
 
-- `sym <words>` in the console searches the names (`sym ped remove body`), or `nm macVC.app/Contents/MacOS/macVC | c++filt` for everything
+- `sym <words>` in the console searches the names (`sym ped remove body`), or `nm "Grand Theft Auto Vice City.app/Contents/MacOS/macVC" | c++filt` for everything
 - in code use the mangled name without the leading underscore (`_ZN4CPed14RemoveBodyPartE7PedNodea`)
 - `xcrun llvm-objdump -d --no-show-raw-insn --start-address=0x... macVC` shows the arm64 code. line it up against the x86 and reVC's source to find the matching spot
 - inlining is different. reVC's compiler inlines small functions differently than msvc did in 2002, so a function the .asi hooked might not exist by itself in macVC. hook the caller instead, or midhook the spot where it got inlined

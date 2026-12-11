@@ -1,13 +1,11 @@
 #!/bin/zsh
-# double click in finder to install. looks for macVC.app on the desktop and in
-# applications, asks where it is otherwise.
+# double click in finder to install. looks for the game where macVC's installer
+# does (find-game.sh), asks where it is otherwise.
 cd "${0:A:h}"
-APP=""
-for c in "$HOME/Desktop/macVC.app" "/Applications/macVC.app" "$HOME/Applications/macVC.app"; do
-  [[ -d $c ]] && { APP=$c; break; }
-done
+source ./find-game.sh
+APP=$(find_game)
 if [[ -z $APP ]]; then
-  APP=$(osascript -e 'POSIX path of (choose file of type {"app"} with prompt "Select macVC.app")' 2>/dev/null)
+  APP=$(osascript -e 'POSIX path of (choose file of type {"app"} with prompt "Select Grand Theft Auto Vice City.app (made by macVC)")' 2>/dev/null)
   [[ -z $APP ]] && { echo "Cancelled."; exit 1; }
 fi
 ./install.sh "$APP"

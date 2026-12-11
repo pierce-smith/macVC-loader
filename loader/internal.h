@@ -83,7 +83,8 @@ void devtools_draw(void);            // the watch overlay
 // console.c
 int console_is_open(void);
 void console_exec(const char *line);
-void console_install(void *window);
+int console_key(int key, int action, int mods); // 1: keep the key from the game
+void console_char(unsigned int cp);
 void console_draw(void);
 void console_register_builtins(void);
 int commands_release(const char *owner);
@@ -107,9 +108,19 @@ void save_clear(void);
 int save_write(int slot);
 int save_read(int slot);
 void save_set_slot(int slot);
-int haptics_play(const char *glfw_name, float strength, int ms); // haptics.m
+int haptics_play(int slot, float strength, int ms); // haptics.m: slot = game controller slot
 void haptics_stop(void);
 const char *game_joystick_name(void); // game.c: the controller the game reads
+int game_joystick_slot(void);         // game.c: its slot (0-15), or -1
+int pad_slot(int pad);                // game.c: the slot of mvc_pad_* pad N, or -1
+const char *joy_name(int slot);       // game.c: a connected controller's name, or NULL
+void *joy_controller(int slot);       // game.c: its GCController, or NULL
+// input.m: keyboard and clipboard on macVC's AppKit input layer
+int input_init(void);
+int input_key_down(int glfw_key);
+void input_frame(void);
+void input_set_clipboard(const char *s);
+const char *input_get_clipboard(void);
 
 // modloader.c
 void modloader_ini(const char *key, const char *value); // a [Mods] line of macVCLoader.ini
@@ -122,7 +133,7 @@ int txd_build(const uint8_t *base, size_t blen, const char *const *images, int n
 int txd_texture_names(const uint8_t *d, size_t len, char (*names)[32], int max);
 void limits_init(void);
 void movies_init(void);              // movies.m: startup movies
-void *loader_game_window(void);      // game.c: the GLFW window
+void *loader_game_window(void);      // game.c: the game's NSWindow
 int loader_skip_pressed(void);       // game.c: Enter/Space/Esc/click/pad A or Start held // limits.c: room for more map objects
 void limits_report(void);
 // modmerge.c: merges mod versions of a text file against the original; returns

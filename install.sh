@@ -1,19 +1,21 @@
 #!/bin/zsh
-# installs the loader and bundled plugins into macVC.app
-#   ./install.sh [path/to/macVC.app]     (default ~/Desktop/macVC.app)
+# installs the loader and bundled plugins into the game app macVC made
+#   ./install.sh [path/to/Grand Theft Auto Vice City.app]
+# without a path it looks where macVC's installer does (see find-game.sh).
 # rerun it after a macVC update, updates replace the Frameworks folder.
 # release zips have everything prebuilt in ./build so you don't need dev tools.
 set -e
 cd "${0:A:h}"
-APP=${1:-$HOME/Desktop/macVC.app}
+source ./find-game.sh
+APP=${1:-$(find_game)}
 APP=${APP%/}
 BIN=$APP/Contents/MacOS/macVC
 GD=$APP/Contents/Resources/GameData
 LOADER_PATH=@executable_path/../Frameworks/macVCLoader.dylib
 
-if [[ ! -x $BIN ]]; then
-  echo "macVC not found at: $APP"
-  echo "Usage: ./install.sh /path/to/macVC.app"
+if [[ -z $APP || ! -x $BIN ]]; then
+  echo "No macVC game app found${APP:+ at: $APP}"
+  echo "Usage: ./install.sh \"/path/to/Grand Theft Auto Vice City.app\""
   exit 1
 fi
 if pgrep -x macVC >/dev/null; then
@@ -44,6 +46,23 @@ if [[ -f $SHAFILE ]] && ! build/mvc-patch check "$BIN" "$LOADER_PATH"; then
     exit 1
   fi
   echo "macVC binary verified against version.sha"
+fi
+
+# this loader needs macVC's native macOS input (macVC 1.0.5244 and newer). older builds
+# use GLFW instead and lack these functions: keyboard/mouse (AppKit) and gamepads (GameController)
+NEED_INPUT=(_Z12psInputEventiP7NSEvent _ZL17psGetGamepadStateiP14PsGamepadState)
+if ! MISSING=$(build/mvc-patch has "$BIN" $NEED_INPUT); then
+  echo
+  echo "This macVC build ($VER) is probably too old for macVC-loader $(sed -n 's/.*MVC_LOADER_VERSION "\(.*\)".*/\1/p' include/macvc.h 2>/dev/null)."
+  echo "The loader needs macVC's native macOS input (AppKit keyboard/mouse and GameController"
+  echo "gamepads, macVC 1.0.5244 and newer). This game is missing:"
+  print -l "  "${^${(f)MISSING}}
+  echo
+  echo "Either:"
+  echo "  - rebuild the game with the latest macVC (https://github.com/gtamac/macVC), then run this again, or"
+  echo "  - install macVC-loader 1.0, which works with older (GLFW) macVC builds."
+  echo "Nothing was installed."
+  exit 1
 fi
 
 # every game function the loader and plugins use must exist in this macVC build
@@ -78,7 +97,7 @@ if [[ -f $FW/libmpg123.dylib ]] && ! otool -L "$FW/libmpg123.dylib" | grep -q li
 elif [[ ! -f $FW/libmpg123.real.dylib && -f build/frameworks/libmpg123.real.dylib ]]; then
   cp build/frameworks/libmpg123.real.dylib "$FW/"
 fi
-[[ -f $FW/libmpg123.real.dylib ]] || { echo "libmpg123 not found in macVC.app - is this macVC?"; exit 1; }
+[[ -f $FW/libmpg123.real.dylib ]] || { echo "libmpg123 not found in $APP - is this a macVC app?"; exit 1; }
 rm -f "$FW/libmpg123.dylib"
 cp build/frameworks/libmpg123.dylib "$FW/"
 codesign -f -s - "$FW/libmpg123.dylib" "$FW/libmpg123.real.dylib" "$FW/macVCLoader.dylib" "$GD"/plugins/*.dylib(N) "$GD"/scripts/*.dylib(N) 2>/dev/null

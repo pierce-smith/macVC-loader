@@ -14,10 +14,10 @@ cp build/macVCLoader.dylib build/mvc-patch "$STAGE/build/"
 cp build/frameworks/*.dylib "$STAGE/build/frameworks/"
 cp build/plugins/*.dylib(N) "$STAGE/build/plugins/"
 cp build/scripts/*.dylib(N) "$STAGE/build/scripts/"
-cp install.sh uninstall.sh Install.command "Safe Mode.command" README.md CHANGELOG.md LICENSE "$STAGE/"
+cp install.sh uninstall.sh find-game.sh Install.command "Safe Mode.command" README.md CHANGELOG.md LICENSE "$STAGE/"
 cp include/macvc.h "$STAGE/include/"
 osacompile -o "$STAGE/macVC Loader Installer.app" installer/Installer.applescript
-# the drag-and-drop layout: these go straight into macVC.app/Contents
+# the drag-and-drop layout: these go straight into the game app's Contents
 mkdir -p "$STAGE/Drag and Drop/Frameworks" "$STAGE/Drag and Drop/GameData/plugins" "$STAGE/Drag and Drop/GameData/scripts" "$STAGE/Drag and Drop/GameData/CLEO/CLEO_TEXT"
 cp build/frameworks/*.dylib "$STAGE/Drag and Drop/Frameworks/"
 cp build/plugins/*.dylib(N) "$STAGE/Drag and Drop/GameData/plugins/"

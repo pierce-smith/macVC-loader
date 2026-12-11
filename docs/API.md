@@ -217,6 +217,10 @@ const char *mvc_event_name(int event);
 
 ## input (GLFW key / gamepad button codes)
 
+the numbers are GLFW's (letters and digits are their ASCII capitals, F1 = 290, ...), kept as the loader's key
+numbering. macVC 1.0.5244 and newer read input through AppKit and GameController, and the loader translates its mac key
+codes to these numbers; gamepad buttons and axes are in GLFW's gamepad order, which macVC's own pad state uses too.
+
 #### `mvc_key_down`
 ```c
 int mvc_key_down(int glfw_key);
