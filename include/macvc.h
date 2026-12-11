@@ -28,7 +28,7 @@ extern "C" {
 #endif
 
 #define MVC_API __attribute__((visibility("default")))
-#define MVC_LOADER_VERSION "1.0.0"
+#define MVC_LOADER_VERSION "1.1.0"
 #define MVC_API_VERSION 1
 
 typedef struct { uint8_t r, g, b, a; } MVCColor;

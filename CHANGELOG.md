@@ -1,8 +1,8 @@
 # changelog
 
-## unreleased
+## 1.1.0
 
-- macVC 1.0.5244 support: macVC dropped GLFW for native AppKit + GameController input. keyboard,
+- macVC 1.0.5244 and newer: macVC dropped GLFW for native AppKit + GameController input. keyboard,
   console typing, clipboard, mouse buttons and gamepads now come from macVC's own input layer
   (a hook on `psInputEvent`, `psGetGamepadState`, its controller slots). key numbers stay GLFW's, so
   plugins, keybinds and CLEO are unchanged

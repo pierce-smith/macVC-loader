@@ -1,6 +1,6 @@
 // keyboard and clipboard on macVC's native (AppKit) input layer.
 //
-// macVC 1.0.5244 dropped GLFW: AppKit hands every keyboard / mouse NSEvent to
+// since 1.0.5244 macVC has no GLFW: AppKit hands every keyboard / mouse NSEvent to
 // psInputEvent(kind, event) in src/skel/mac/mac.mm, which keeps its own down table and
 // passes the key on to RsKeyboardEventHandler. a hook there sees each key before the
 // game does, so the console, the Mods menu and plugins that eat keys can keep it away.
