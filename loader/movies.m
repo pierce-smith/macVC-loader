@@ -10,7 +10,6 @@
 // macVC's own no movies option turns them off.
 #import <AVFoundation/AVFoundation.h>
 #import <AppKit/AppKit.h>
-#include <dlfcn.h>
 #include <unistd.h>
 #include "internal.h"
 
@@ -21,11 +20,8 @@ static int g_index, g_done, g_ended, g_armed;
 static const char *g_files[] = {"movies/Logo.mpg", "movies/GTAtitles.mpg"};
 
 static NSView *game_view(void) {
-    static id (*getCocoaWindow)(void *);
-    if (!getCocoaWindow) *(void **)&getCocoaWindow = dlsym(RTLD_DEFAULT, "glfwGetCocoaWindow");
-    void *win = loader_game_window();
-    NSWindow *w = (win && getCocoaWindow) ? getCocoaWindow(win) : nil;
-    return w.contentView;
+    NSWindow *w = (__bridge NSWindow *)loader_game_window(); // macVC's own NSWindow
+    return [w isKindOfClass:[NSWindow class]] ? w.contentView : nil;
 }
 
 static void stop_movie(void) {

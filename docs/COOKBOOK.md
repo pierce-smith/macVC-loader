@@ -36,7 +36,7 @@ static void draw_speed(void) {
 
 ## a key that does something
 
-game logic goes in `mvc_on_tick`. it runs once per game tick and stops while paused. keys are glfw codes, letters are just their capital ascii.
+game logic goes in `mvc_on_tick`. it runs once per game tick and stops while paused. keys are glfw codes (only the numbering: macVC itself no longer uses GLFW, the loader translates mac key codes), letters are just their capital ascii.
 
 ```c
 static int teleport_key = 'H';
@@ -97,7 +97,7 @@ arm64 instructions are always 4 bytes. `mvc_nop(addr, n)` kills n of them and `m
 
 ## hooking a function
 
-use the mangled name. `nm macVC.app/Contents/MacOS/macVC | c++filt` lists them all, or `sym` in the console. drop the leading underscore nm shows.
+use the mangled name. `nm "Grand Theft Auto Vice City.app/Contents/MacOS/macVC" | c++filt` lists them all, or `sym` in the console. drop the leading underscore nm shows.
 
 ```c
 static void (*o_SetHelpMessage)(uint16_t *, _Bool, _Bool);
@@ -149,4 +149,4 @@ int model_off = mvc_first_load_imm(mvc_sym("_ZN8CVehicle9UsesSirenEv"), 2, 2);
 - `reload MyMod` in the console swaps in your rebuilt plugin without restarting the game. export `MVCPluginUnload()` if you need to stash state with `mvc_save_set` first
 - `watch player+44C f32` puts a value on screen. `mem`, `poke`, `addr` and `sym` for poking around
 - `perf` shows how much frame time each plugin is eating
-- `open -a macVC.app --env MVC_EXEC="cmd;cmd"` runs console commands 2 seconds after launch
+- `open -a "Grand Theft Auto Vice City.app" --env MVC_EXEC="cmd;cmd"` runs console commands 2 seconds after launch

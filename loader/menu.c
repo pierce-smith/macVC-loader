@@ -522,7 +522,7 @@ static void find_vibration_pref(void) {
 static void vibration_changed(int8_t before, int8_t after) {
     (void)before; (void)after;
     if (f_SaveSettings) f_SaveSettings(mvc_sym("FrontEndMenuManager"));
-    if (*g_vib) haptics_play(game_joystick_name(), 0.6f, 250); // a short buzz to show it works
+    if (*g_vib) haptics_play(game_joystick_slot(), 0.6f, 250); // a short buzz to show it works
 }
 
 static void add_vibration_row(void) {

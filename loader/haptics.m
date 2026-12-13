@@ -1,5 +1,5 @@
-// controller rumble through GameController + CoreHaptics. both only get loaded on the
-// first rumble, never at launch, so they can't mess with the game's glfw controller code.
+// controller rumble through GameController + CoreHaptics. macVC reads its controllers
+// through GameController itself; CoreHaptics only gets loaded on the first rumble.
 #import <Foundation/Foundation.h>
 #import <GameController/GameController.h>
 #import <CoreHaptics/CoreHaptics.h>
@@ -7,6 +7,13 @@
 #include "internal.h"
 
 static NSMutableDictionary *g_engines;
+
+// the GCController macVC keeps in a controller slot (nil if empty or unknown)
+static id slot_controller(int slot) {
+    Class GCC = NSClassFromString(@"GCController");
+    id c = slot >= 0 ? (__bridge id)joy_controller(slot) : nil;
+    return c && GCC && [c isKindOfClass:GCC] ? c : nil;
+}
 
 static id constant(const char *name) {
     void **p = dlsym(RTLD_DEFAULT, name);
@@ -22,10 +29,12 @@ int mvc_pad_rumble(int pad, float strength, int ms) {
             g_engines = [NSMutableDictionary new];
         }
         if (loaded < 0) return 0;
-        Class GCC = NSClassFromString(@"GCController");
-        NSArray *list = [GCC controllers];
-        if (pad < 0 || pad >= (int)list.count) return 0;
-        id ctrl = list[(NSUInteger)pad];
+        id ctrl = slot_controller(pad_slot(pad));
+        if (!ctrl) { // a pad the game doesn't list: GameController's own order
+            NSArray *list = [NSClassFromString(@"GCController") controllers];
+            if (pad < 0 || pad >= (int)list.count) return 0;
+            ctrl = list[(NSUInteger)pad];
+        }
         id haptics = [ctrl haptics];
         if (!haptics) return 0;
         NSValue *key = [NSValue valueWithNonretainedObject:ctrl];
@@ -54,11 +63,14 @@ int mvc_pad_rumble(int pad, float strength, int ms) {
 }
 
 // game rumble
-// the physical controller behind the game's GLFW device. with macOS's
-// controller compatibility mode the game sees a synthetic "GamePad-N" while
-// GameController still sees the real DualSense / DualShock, haptics included.
-static id controller_for(const char *glfw_name) {
+// the controller in the game's slot. if that one has no haptics (with macOS's
+// controller compatibility mode the game can see a synthetic "GamePad-N" while
+// the real DualSense / DualShock is listed separately), find it by name.
+static id controller_for(int slot) {
     Class GCC = NSClassFromString(@"GCController");
+    id own = slot_controller(slot);
+    if (own && [own haptics]) return own;
+    const char *glfw_name = joy_name(slot);
     NSArray *list = [GCC controllers];
     NSString *want = nil;
     if (glfw_name) {
@@ -83,7 +95,7 @@ void haptics_stop(void) {
     }
 }
 
-int haptics_play(const char *glfw_name, float strength, int ms) {
+int haptics_play(int slot, float strength, int ms) {
     @autoreleasepool {
         static int loaded;
         if (!loaded) {
@@ -92,7 +104,7 @@ int haptics_play(const char *glfw_name, float strength, int ms) {
             g_engines = [NSMutableDictionary new];
         }
         if (loaded < 0) return 0;
-        id ctrl = controller_for(glfw_name);
+        id ctrl = controller_for(slot);
         if (!ctrl) return 0;
         static id logged;
         if (ctrl != logged) { logged = ctrl; mvc_log("[Loader] rumble goes to %s", [[ctrl productCategory] UTF8String] ?: "a controller"); }

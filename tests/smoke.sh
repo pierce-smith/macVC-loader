@@ -4,9 +4,10 @@
 # errors and new crash reports, then quits the game. needs a macVC with the
 # loader installed and nobody playing it. only gets to the main menu, and
 # never sends the game any input.
-#   tests/smoke.sh [path/to/macVC.app]
+#   tests/smoke.sh [path/to/Grand Theft Auto Vice City.app]
 cd "${0:A:h}/.."
-APP=${1:-${MACVC_APP:-$HOME/Desktop/macVC.app}}
+source ./find-game.sh
+APP=${1:-${MACVC_APP:-$(find_game)}}
 GD="$APP/Contents/Resources/GameData"
 LOG="$GD/macVCLoader.log"
 [[ -d $GD ]] || { echo "no macVC at $APP"; exit 2; }

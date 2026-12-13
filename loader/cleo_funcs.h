@@ -1214,7 +1214,7 @@
 { 0x577A80, 0, "_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBAS5_S5_S5_", 'v', "ppppp", "CSprite2d::DrawRect" },
 { 0x577B00, 0, "_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA", 'v', "pp", "CSprite2d::DrawRect" },
 { 0x577B90, 1, "_ZN9CSprite2d14SetRenderStateEv", 'v', "", "CSprite2d::SetRenderState" },
-{ 0x577BB0, 0, "_ZN9CSprite2d11SetVerticesEPN2rw3gl310Im2DVertexERK5CRectRK5CRGBAS9_S9_S9_ffffffff", 'v', "ppppppffffffff", "CSprite2d::SetVertices" },
+{ 0x577BB0, 0, "_ZN9CSprite2d11SetVerticesEPN2rw3mtl10Im2DVertexERK5CRectRK5CRGBAS9_S9_S9_ffffffff", 'v', "ppppppffffffff", "CSprite2d::SetVertices" },
 { 0x577D10, 0, "_ZN9CSprite2d15SetMaskVerticesEiPf", 'v', "ip", "CSprite2d::SetMaskVertices" },
 { 0x577F70, 0, "_ZN9CSprite2d11SetVerticesEiPfS0_RK5CRGBA", 'v', "ippp", "CSprite2d::SetVertices" },
 { 0x578010, 0, "_ZN9CSprite2d11SetVerticesERK5CRectRK5CRGBAS5_S5_S5_ffffffff", 'v', "pppppffffffff", "CSprite2d::SetVertices" },

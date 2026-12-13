@@ -46,8 +46,9 @@ if [[ -z $ONLY || $ONLY == js ]]; then
 fi
 
 # texture packs against the real game archive, when a macVC is installed
-# (a scratch GameData that links to the game's folders; macVC.app is never written)
-GD=${MACVC_APP:-$HOME/Desktop/macVC.app}/Contents/Resources/GameData
+# (a scratch GameData that links to the game's folders; the game app is never written)
+source ./find-game.sh
+GD=${MACVC_APP:-$(find_game)}/Contents/Resources/GameData
 if [[ ( -z $ONLY || $ONLY == texpack ) && -f $GD/models/gta3.img ]]; then
   echo "== texture packs (game files from $GD)"
   rm -rf $OUT/tp && mkdir -p $OUT/tp/GameData/modloader/TestPack/textures/sub

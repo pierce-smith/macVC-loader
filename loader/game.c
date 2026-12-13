@@ -119,14 +119,16 @@ static char *p_SelJoyName;
 static uint32_t *p_TimeMs;
 static int g_cam_widescreen_off = 0x75, g_wb_off = -1, g_playerinfo_size = 0x1a0, g_joy_off = -1;
 
-static int (*glfwGetKey_)(void *, int);
-static int (*glfwGetMouseButton_)(void *, int);
-static int (*glfwJoystickPresent_)(int);
-static int (*glfwJoystickIsGamepad_)(int);
-static int (*glfwGetGamepadState_)(int, void *);
-static const char *(*glfwGetJoystickName_)(int);
-static const char *(*glfwGetJoystickGUID_)(int);
-static int (*glfwUpdateGamepadMappings_)(const char *);
+// macVC's own input layer (src/skel/mac/mac.mm: AppKit + GameController, no GLFW).
+// PsGamepadState has GLFW's gamepad layout: A B X Y LB RB Back Start Guide L3 R3
+// Up Right Down Left, then left X/Y, right X/Y, LT, RT (triggers -1 released .. 1)
+typedef struct { uint8_t buttons[15]; float axes[6]; } PsGamepadState;
+static _Bool (*f_MouseButton)(int);
+static _Bool (*f_JoyPresent)(int);
+static const char *(*f_JoyName)(int);
+static _Bool (*f_GamepadState)(int, PsGamepadState *); // false: not a gamepad
+static uint8_t *p_Joysticks;                          // the 16 controller slots
+static int g_joy_stride = -1, g_joy_ctrl_off = -1;    // slot size, its GCController * field
 
 float mvc_screen_w(void) { return p_RsGlobal ? (float)*(int32_t *)(p_RsGlobal + 8) : 1280.f; }
 float mvc_screen_h(void) { return p_RsGlobal ? (float)*(int32_t *)(p_RsGlobal + 12) : 720.f; }
@@ -192,40 +194,43 @@ static void *game_window(void) {
 
 void *loader_game_window(void) { return game_window(); }
 
-// Enter, Space, Escape, keypad Enter, a left click, or A / Start on a gamepad (raw GLFW state)
+static int joy_present(int j) { return f_JoyPresent && f_JoyPresent(j); }
+const char *joy_name(int j) { return f_JoyName && j >= 0 && j < 16 ? f_JoyName(j) : NULL; }
+static int joy_state(int j, PsGamepadState *st) { return f_GamepadState && joy_present(j) && f_GamepadState(j, st); }
+static int joy_is_gamepad(int j) { PsGamepadState st; return joy_state(j, &st); }
+void *joy_controller(int j) {
+    if (!p_Joysticks || g_joy_stride < 0 || g_joy_ctrl_off < 0 || !joy_present(j)) return NULL;
+    return *(void **)(p_Joysticks + (size_t)j * (size_t)g_joy_stride + (size_t)g_joy_ctrl_off);
+}
+
+// Enter, Space, Escape, keypad Enter, a left click, or A / Start on a gamepad (raw state)
 int loader_skip_pressed(void) {
-    void *w = game_window();
-    int any = 0;
-    if (w && glfwGetKey_) any = glfwGetKey_(w, 257) == 1 || glfwGetKey_(w, 32) == 1 || glfwGetKey_(w, 256) == 1 || glfwGetKey_(w, 335) == 1;
-    if (w && glfwGetMouseButton_ && glfwGetMouseButton_(w, 0) == 1) any = 1;
-    if (glfwGetGamepadState_ && glfwJoystickPresent_ && glfwJoystickIsGamepad_)
-        for (int j = 0; j < 16 && !any; j++) {
-            struct { unsigned char buttons[15]; float axes[6]; } st;
-            if (glfwJoystickPresent_(j) && glfwJoystickIsGamepad_(j) && glfwGetGamepadState_(j, &st)) any = st.buttons[0] || st.buttons[7];
-        }
+    int any = input_key_down(257) || input_key_down(32) || input_key_down(256) || input_key_down(335);
+    if (f_MouseButton && f_MouseButton(0)) any = 1;
+    for (int j = 0; j < 16 && !any; j++) {
+        PsGamepadState st;
+        if (joy_state(j, &st)) any = st.buttons[0] || st.buttons[7];
+    }
     return any;
 }
 
 static void poll_input(void) {
-    void *win = game_window();
+    input_frame();
     for (int k = 0; k < NKEYS; k++) {
         if (!k_watch[k]) continue;
         k_prev[k] = k_cur[k];
-        k_cur[k] = (win && glfwGetKey_) ? (glfwGetKey_(win, k) != 0) : 0;
+        k_cur[k] = (uint8_t)input_key_down(k);
     }
     int n = 0;
-    if (glfwJoystickIsGamepad_ && glfwGetGamepadState_) {
-        for (int j = 0; j < 16 && n < NPADS; j++) {
-            if (!glfwJoystickIsGamepad_(j)) continue;
-            struct { unsigned char buttons[15]; float axes[6]; } st;
-            if (!glfwGetGamepadState_(j, &st)) continue;
-            if (g_pads[n].jid != j) memset(g_pads[n].cur, 0, sizeof g_pads[n].cur);
-            g_pads[n].jid = j;
-            memcpy(g_pads[n].prev, g_pads[n].cur, 15);
-            memcpy(g_pads[n].cur, st.buttons, 15);
-            memcpy(g_pads[n].axes, st.axes, sizeof st.axes);
-            n++;
-        }
+    for (int j = 0; j < 16 && n < NPADS; j++) {
+        PsGamepadState st;
+        if (!joy_state(j, &st)) continue;
+        if (g_pads[n].jid != j) memset(g_pads[n].cur, 0, sizeof g_pads[n].cur);
+        g_pads[n].jid = j;
+        memcpy(g_pads[n].prev, g_pads[n].cur, 15);
+        memcpy(g_pads[n].cur, st.buttons, 15);
+        memcpy(g_pads[n].axes, st.axes, sizeof st.axes);
+        n++;
     }
     for (int i = n; i < g_npads; i++) memset(&g_pads[i], 0, sizeof g_pads[i]);
     g_npads = n;
@@ -255,11 +260,11 @@ float mvc_pad_axis(int p, int a) {
     return (!console_is_open() && p >= 0 && p < g_npads && a >= 0 && a < 6) ? g_pads[p].axes[a] : 0.f;
 }
 const char *mvc_pad_name(int p) {
-    return (p >= 0 && p < g_npads && glfwGetJoystickName_) ? glfwGetJoystickName_(g_pads[p].jid) : NULL;
+    return p >= 0 && p < g_npads ? joy_name(g_pads[p].jid) : NULL;
 }
+int pad_slot(int p) { return p >= 0 && p < g_npads ? g_pads[p].jid : -1; }
 int mvc_mouse_down(int b) {
-    void *win = game_window();
-    return (!console_is_open() && win && glfwGetMouseButton_) ? glfwGetMouseButton_(win, b) == 1 : 0;
+    return (!console_is_open() && f_MouseButton) ? f_MouseButton(b) : 0; // 0 left, 1 right, 2 middle
 }
 int mvc_console_open(void) { return console_is_open(); }
 
@@ -438,15 +443,15 @@ void events_catch_up(int first_handler) {
 static int g_last_joy = -2, g_last_present_mask = -1;
 
 static void controller_watch(void) {
-    if (!glfwJoystickPresent_ || !glfwGetJoystickName_) return;
+    if (!f_JoyPresent || !f_JoyName) return;
     int mask = 0;
-    for (int j = 0; j < 16; j++) if (glfwJoystickPresent_(j)) mask |= 1 << j;
+    for (int j = 0; j < 16; j++) if (joy_present(j)) mask |= 1 << j;
     int changed = mask != g_last_present_mask;
     if (changed) {
         for (int j = 0; j < 16; j++) {
             int now = mask >> j & 1, before = g_last_present_mask >= 0 && (g_last_present_mask >> j & 1);
-            if (now && !before) mvc_log("[Loader] controller connected: %s (slot %d%s)", glfwGetJoystickName_(j), j,
-                                        glfwJoystickIsGamepad_ && glfwJoystickIsGamepad_(j) ? ", gamepad" : "");
+            if (now && !before) mvc_log("[Loader] controller connected: %s (slot %d%s)", joy_name(j), j,
+                                        joy_is_gamepad(j) ? ", gamepad" : "");
             if (!now && before) mvc_log("[Loader] controller disconnected (slot %d)", j);
         }
         g_last_present_mask = mask;
@@ -457,25 +462,24 @@ static void controller_watch(void) {
     int8_t joy = (int8_t)ps[g_joy_off];
     if (joy < 0 && g_cfg.controller_fallback) {
         for (int j = 0; j < 16; j++) {
-            if (glfwJoystickPresent_(j) && glfwJoystickIsGamepad_ && glfwJoystickIsGamepad_(j)) {
+            if (joy_is_gamepad(j)) {
                 ps[g_joy_off] = (uint8_t)j;
-                if (p_SelJoyName) snprintf(p_SelJoyName, 64, "%s", glfwGetJoystickName_(j));
-                mvc_log("[Loader] the game had no controller - switched it to %s (slot %d)", glfwGetJoystickName_(j), j);
+                if (p_SelJoyName) snprintf(p_SelJoyName, 64, "%s", joy_name(j));
+                mvc_log("[Loader] the game had no controller - switched it to %s (slot %d)", joy_name(j), j);
                 joy = (int8_t)j;
                 break;
             }
         }
     }
     // keep the game on the controller its own setting names (macVC.ini JoystickName).
-    // macOS can list controllers in a different order each launch: with controller
-    // compatibility mode the raw DualSense (which then sends nothing) can come
-    // before the working "GamePad-1", and the game just takes the first one.
+    // macOS can list controllers in a different order each launch, and the game just
+    // takes the first one.
     if ((changed || joy != g_last_joy) && p_SelJoyName && p_SelJoyName[0]) {
-        const char *cur = joy >= 0 ? glfwGetJoystickName_(joy) : NULL;
+        const char *cur = joy >= 0 ? joy_name(joy) : NULL;
         if (!cur || strcmp(cur, p_SelJoyName)) {
             for (int j = 0; j < 16; j++) {
-                const char *n = glfwJoystickPresent_(j) ? glfwGetJoystickName_(j) : NULL;
-                if (n && !strcmp(n, p_SelJoyName) && (!glfwJoystickIsGamepad_ || glfwJoystickIsGamepad_(j))) {
+                const char *n = joy_name(j);
+                if (n && !strcmp(n, p_SelJoyName) && joy_is_gamepad(j)) {
                     ps[g_joy_off] = (uint8_t)j;
                     mvc_log("[Loader] the game picked %s, but its controller setting is %s - switched to %s (slot %d)",
                             cur ? cur : "nothing", p_SelJoyName, n, j);
@@ -486,7 +490,7 @@ static void controller_watch(void) {
         }
     }
     if (joy != g_last_joy) {
-        if (joy >= 0) mvc_log("[Loader] game controller in use: %s (slot %d)", glfwGetJoystickName_(joy), joy);
+        if (joy >= 0) mvc_log("[Loader] game controller in use: %s (slot %d)", joy_name(joy), joy);
         else mvc_log("[Loader] game controller in use: none");
         g_last_joy = joy;
     }
@@ -511,11 +515,12 @@ static void find_shake_offsets(void) {
     if (g_shake_str_off < 0) { g_shake_dur_off = -1; mvc_log_warn("[Loader] game rumble unavailable: CPad shake fields not found"); }
 }
 
-const char *game_joystick_name(void) {
+int game_joystick_slot(void) {
     uint8_t *ps = p_RsGlobal && g_joy_off >= 0 ? *(uint8_t **)(p_RsGlobal + 0x20) : NULL;
     int joy = ps ? (int8_t)ps[g_joy_off] : -1;
-    return joy >= 0 && glfwGetJoystickName_ ? glfwGetJoystickName_(joy) : NULL;
+    return joy >= 0 && joy < 16 ? joy : -1;
 }
+const char *game_joystick_name(void) { return joy_name(game_joystick_slot()); }
 
 static void rumble_update(int paused) {
     static uint64_t last_t;
@@ -535,7 +540,7 @@ static void rumble_update(int paused) {
     if (dt > 100) dt = 100;
     if (*dur > 0 && str > 0) {
         if (!playing || *dur > last_dur || str != last_str) {
-            haptics_play(game_joystick_name(), 0.25f + 0.75f * (float)str / 255.f, *dur);
+            haptics_play(game_joystick_slot(), 0.25f + 0.75f * (float)str / 255.f, *dur);
             playing = 1;
         }
         int left = *dur - dt;
@@ -549,45 +554,6 @@ static void rumble_update(int paused) {
     }
 }
 
-// controller mapping fixes
-// macVC's gamecontrollerdb.txt maps the DualSense's right stick Y to axis 3,
-// which is also L2. a released trigger reads -1, so the game sees the right
-// stick held up: the camera keeps looking up. GLFW sorts axes by HID usage
-// (X, Y, Z, Rx, Ry, Rz = left X, left Y, right X, L2, R2, right Y), so right
-// stick Y is axis 5. re-applied with the controller's real GUID after the
-// game loads its database and whenever a controller connects.
-static const struct { const char *vidpid; const char *name; const char *map; } g_padfix[] = {
-    {"4c050000e60c", "Sony DualSense", "a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,"
-     "leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,"
-     "righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3,platform:Mac OS X,"},
-    {"4c050000f20d", "Sony DualSense Edge", "a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,"
-     "leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,"
-     "righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3,platform:Mac OS X,"},
-};
-static char g_fixed_guid[16][40];
-
-static void fix_pad_mappings(void) {
-    if (!glfwJoystickPresent_ || !glfwGetJoystickGUID_ || !glfwUpdateGamepadMappings_) return;
-    for (int j = 0; j < 16; j++) {
-        if (!glfwJoystickPresent_(j)) continue;
-        const char *guid = glfwGetJoystickGUID_(j);
-        if (!guid || strlen(guid) != 32) continue;
-        for (size_t k = 0; k < sizeof g_padfix / sizeof *g_padfix; k++) {
-            // GUID: bus(4) 0000 vendor(4) 0000 product(4) 0000 version(4) 0000
-            char vp[13];
-            memcpy(vp, guid + 8, 4); memcpy(vp + 4, guid + 12, 4); memcpy(vp + 8, guid + 16, 4); vp[12] = 0;
-            if (strcasecmp(vp, g_padfix[k].vidpid)) continue;
-            char line[512];
-            snprintf(line, sizeof line, "%s,%s,%s", guid, g_padfix[k].name, g_padfix[k].map);
-            if (glfwUpdateGamepadMappings_(line) && strcmp(g_fixed_guid[j], guid)) {
-                snprintf(g_fixed_guid[j], sizeof g_fixed_guid[j], "%s", guid);
-                mvc_log("[Loader] fixed the %s mapping in macVC's gamecontrollerdb.txt (right stick up/down was read from L2)",
-                        g_padfix[k].name);
-            }
-        }
-    }
-}
-
 // hooks
 static void (*o_HudDraw)(void), (*o_DrawBlips)(void), (*o_DrawAfterFade)(void), (*o_RenderEffects)(void);
 static void (*o_UpdatePads)(void), (*o_GameProcess)(void), (*o_InitWhenRestarting)(void);
@@ -595,10 +561,6 @@ static _Bool (*o_GameInit)(const char *), (*o_GenericLoad)(void), (*o_GenericSav
 static _Bool (*o_ShutDown)(void);
 static void (*o_VehicleDtor)(void *);
 static int (*o_OpenFile)(const char *, const char *);
-static void (*o_InitJoys)(void);
-static void (*o_JoysChange)(int, int);
-static void h_InitJoys(void) { o_InitJoys(); fix_pad_mappings(); }
-static void h_JoysChange(int jid, int event) { if (event == 0x40001 /* GLFW_CONNECTED */) fix_pad_mappings(); o_JoysChange(jid, event); }
 
 static void h_HudDraw(void) {
     o_HudDraw();
@@ -632,7 +594,6 @@ static int g_was_paused, g_watch_tick;
 
 static void h_UpdatePads(void) {
     plugins_run_pending();
-    console_install(game_window());
     uint64_t t0 = now_ns();
     poll_input();
     menu_frame();
@@ -784,22 +745,28 @@ int game_init(void) {
     if (g_wb_off < 0) mvc_log_warn("[Loader] wasted/busted state not found - those events are disabled");
     g_menumap_off = mvc_load_imm_from_base(mvc_sym("_ZN6CRadar32TransformRadarPointToScreenSpaceER9CVector2DRKS0_"), 24, p_FrontEnd, 1);
     // _InputInitialiseJoys starts by clearing PSGLOBAL(joy1id/joy2id) with an STURH
+    // (instruction 16 in macVC 1.0.5244, after the stack setup)
     const uint32_t *ij = mvc_sym("_InputInitialiseJoys");
-    for (int k = 0; ij && k < 16; k++)
+    for (int k = 0; ij && k < 48; k++)
         if ((ij[k] & 0xFFE00C00) == 0x78000000) { g_joy_off = (int)((int32_t)(ij[k] << 11) >> 23); break; }
     if (g_joy_off < 0) mvc_log_warn("[Loader] controller slot not found - controller fallback disabled");
 
-    void *glfw = dlopen("@executable_path/../Frameworks/libglfw.3.dylib", RTLD_NOW | RTLD_NOLOAD);
-    if (!glfw) glfw = RTLD_DEFAULT;
-    *(void **)&glfwGetKey_ = dlsym(glfw, "glfwGetKey");
-    *(void **)&glfwGetMouseButton_ = dlsym(glfw, "glfwGetMouseButton");
-    *(void **)&glfwJoystickPresent_ = dlsym(glfw, "glfwJoystickPresent");
-    *(void **)&glfwJoystickIsGamepad_ = dlsym(glfw, "glfwJoystickIsGamepad");
-    *(void **)&glfwGetGamepadState_ = dlsym(glfw, "glfwGetGamepadState");
-    *(void **)&glfwGetJoystickName_ = dlsym(glfw, "glfwGetJoystickName");
-    *(void **)&glfwGetJoystickGUID_ = dlsym(glfw, "glfwGetJoystickGUID");
-    *(void **)&glfwUpdateGamepadMappings_ = dlsym(glfw, "glfwUpdateGamepadMappings");
-    if (!glfwGetKey_) mvc_log_error("[Loader] glfwGetKey not found - keyboard input disabled");
+    *(void **)&f_MouseButton = mvc_sym("_Z16psGetMouseButtoni");
+    *(void **)&f_JoyPresent = mvc_sym("_Z17psJoystickPresenti");
+    *(void **)&f_JoyName = mvc_sym("_Z17psGetJoystickNamei");
+    *(void **)&f_GamepadState = mvc_sym("_ZL17psGetGamepadStateiP14PsGamepadState");
+    p_Joysticks = mvc_sym("_ZL9joysticks");
+    // slot size: "mov w8, #0xd0" in psJoystickPresent; GCController *: the first "ldr x0, [xN, #off]"
+    // in psGetGamepadState (it asks that controller for its extendedGamepad)
+    const uint32_t *jp = (const uint32_t *)f_JoyPresent, *gs = (const uint32_t *)f_GamepadState;
+    for (int k = 0; jp && k < 8 && g_joy_stride < 0; k++)
+        if ((jp[k] & 0xFFE00000) == 0x52800000) g_joy_stride = (int)((jp[k] >> 5) & 0xFFFF);
+    for (int k = 0; gs && k < 24 && g_joy_ctrl_off < 0; k++)
+        if ((gs[k] & 0xFFC0001F) == 0xF9400000) g_joy_ctrl_off = (int)((gs[k] >> 10) & 0xFFF) * 8;
+    if (g_joy_stride < 0x10 || g_joy_stride > 0x400 || g_joy_ctrl_off >= g_joy_stride) g_joy_stride = g_joy_ctrl_off = -1;
+    if (!f_MouseButton) mvc_log_warn("[Loader] psGetMouseButton not found - plugins can't read the mouse buttons");
+    if (!f_JoyPresent || !f_JoyName || !f_GamepadState) mvc_log_warn("[Loader] macVC's controller functions not found - plugins can't read gamepads");
+    input_init(); // without it: no keyboard for plugins and no console typing, everything else works
 
     HOOK("_ZN4CHud4DrawEv", h_HudDraw, o_HudDraw);
     HOOK("_ZN6CRadar9DrawBlipsEv", h_DrawBlips, o_DrawBlips);
@@ -815,11 +782,6 @@ int game_init(void) {
     HOOK("_ZN8CVehicleD2Ev", h_VehicleDtor, o_VehicleDtor);
     HOOK("_ZN8CFileMgr8OpenFileEPKcS1_", h_OpenFile, o_OpenFile);
     if (!ok) return 0;
-    // optional: without these the DualSense mapping fix is just skipped
-    if (mvc_hook_sym("_InputInitialiseJoys", (void *)h_InitJoys, (void **)&o_InitJoys))
-        mvc_log_warn("[Loader] _InputInitialiseJoys not found - DualSense mapping fix disabled");
-    else if (mvc_hook_sym("_Z12joysChangeCBii", (void *)h_JoysChange, (void **)&o_JoysChange))
-        mvc_log_warn("[Loader] joysChangeCB not found - DualSense fix won't apply to controllers connected later");
 
     console_register_builtins();
     if (!text_init()) mvc_log_warn("[Loader] custom game text unavailable");
